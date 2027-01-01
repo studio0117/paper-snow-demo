@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>Paper Snow Demo</title>
+		<style>
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+body { background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+#canvas { display: block; }
+#canvas:focus { outline: none; }
+#status { position: absolute; inset: 0; background: #000; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6vmin; }
+#logo { max-width: 46vw; max-height: 30vh; filter: invert(1) hue-rotate(180deg) sepia(.25) brightness(.88); }
+#line { width: 34vw; max-width: 420px; height: 3px; background: #2b2822; }
+#line i { display: block; height: 100%; width: 0; background: #cfc6ab; transition: width .25s linear; }
+#notice { display: none; max-width: 36em; margin: 0 2rem; color: #cfc6ab; font: 18px/1.6 Georgia, 'Times New Roman', serif; text-align: center; }
+#go { display: none; padding: .5em 1.6em .6em; border: 2px solid #cfc6ab; border-radius: 4px; background: none; color: #cfc6ab; font: 24px/1.3 Georgia, 'Times New Roman', serif; cursor: pointer; }
+#go:hover, #go:focus-visible { background: #cfc6ab; color: #000; outline: none; }
+.ask #go { display: block; }
+.ask #line { display: none; }
+#turn { display: none; position: absolute; left: 1rem; right: 1rem; bottom: 16%; color: #8f8875; font: 16px/1.5 Georgia, 'Times New Roman', serif; text-align: center; pointer-events: none; }
+@media (orientation: portrait) and (pointer: coarse) { #turn { display: block; } }
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+		<meta name="description" content="They told you that your parents ran away. The drawings you made as a child say otherwise. A point-and-click mystery in ink and paper.">
+		<meta property="og:type" content="website">
+		<meta property="og:site_name" content="STUDIO 0117">
+		<meta property="og:title" content="Paper Snow: play the demo in your browser">
+		<meta property="og:description" content="They told you that your parents ran away. The drawings you made as a child say otherwise. A point-and-click mystery in ink and paper.">
+		<meta property="og:url" content="https://studio0117.github.io/paper-snow-demo/">
+		<meta property="og:image" content="https://studio0117.github.io/paper-snow-demo/preview.jpg">
+		<meta property="og:image:width" content="1200">
+		<meta property="og:image:height" content="675">
+		<meta name="twitter:card" content="summary_large_image">
+	</head>
+	<body class="ask">
+		<canvas id="canvas"></canvas>
+		<div id="status">
+			<img id="logo" alt="">
+			<button id="go"></button>
+			<div id="line"><i></i></div>
+			<div id="notice"></div>
+		</div>
+		<div id="turn"></div>
+		<script src="index.js"></script>
+		<script>
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":26871844,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+// [хөтөч нь тоглоомыг ажиллуулж чадахгүй, ачаалалт тасарсан, утсаа босоо барьсан, эхлүүлэх товч]
+const WORDS = {
+	mn: ['Энэ хөтөч дээр тоглоом ажиллахгүй байна. Chrome, Edge, Firefox эсвэл Safari-гийн шинэ хувилбараар нээгээрэй.', 'Тоглоом бүрэн ачаалагдсангүй. Хуудсаа дахин ачаална уу.', 'Утсаа хөндлөн эргүүлбэл томоор харагдана.', 'Тоглох'],
+	en: ['This browser can’t run the game. Please try an up-to-date Chrome, Edge, Firefox or Safari.', 'The game didn’t finish loading. Please refresh the page.', 'Turn your phone sideways for a bigger picture.', 'Play'],
+	ja: ['このブラウザーではゲームを起動できません。最新版の Chrome、Edge、Firefox、Safari でお試しください。', '読み込みに失敗しました。ページを再読み込みしてください。', '端末を横向きにすると、大きく表示されます。', 'はじめる'],
+	zh: ['当前浏览器无法运行本游戏。请使用最新版的 Chrome、Edge、Firefox 或 Safari。', '游戏加载失败，请刷新页面重试。', '手机横过来，画面会更大。', '开始游戏'],
+	ko: ['이 브라우저에서는 게임을 실행할 수 없습니다. 최신 버전의 Chrome, Edge, Firefox 또는 Safari로 열어 주세요.', '게임을 불러오지 못했습니다. 페이지를 새로 고침해 주세요.', '휴대폰을 가로로 돌리면 화면이 더 커집니다.', '게임 시작'],
+	ru: ['В этом браузере игра не запускается. Откройте её в свежей версии Chrome, Edge, Firefox или Safari.', 'Не удалось загрузить игру. Обновите страницу.', 'Поверните телефон горизонтально, и картинка станет крупнее.', 'Играть'],
+};
+const own = (navigator.language || 'en').slice(0, 2).toLowerCase(), lang = WORDS[own] ? own : 'en';
+const at = id => document.getElementById(id);
+document.documentElement.lang = lang;
+at('logo').src = 'logo_' + lang + '.png';
+at('turn').textContent = WORDS[lang][2];
+
+function stop(kind, why) {
+	console.error(why);
+	at('line').style.display = 'none';
+	at('notice').textContent = WORDS[lang][kind];
+	at('notice').style.display = 'block';
+}
+
+// Хөгжим, орчны дууг хөдөлгүүр дуусахаар нь дахин эхлүүлдэг тул залгаас дээрээ тасалддаг. Хөтөчөөр өөрөөр нь тасралтгүй давтуулна.
+// Давтагддаг дуунууд 26 секундээс урт, бусад нь 10 секунд хүрэхгүй.
+const play = AudioBufferSourceNode.prototype.start;
+AudioBufferSourceNode.prototype.start = function (...when) {
+	if (this.buffer && this.buffer.duration > 20) this.loop = true;
+	return play.apply(this, when);
+};
+
+const missing = Engine.getMissingFeatures({ threads: false });
+function start() {
+	document.body.className = '';
+	new Engine(CONFIG).startGame({
+		onProgress: (now, all) => { at('line').firstChild.style.width = all > 0 ? 100 * now / all + '%' : '0'; },
+	}).then(() => at('status').remove(), why => stop(1, why));
+}
+// itch.io өөрийн «Run game» товчтой. Бусад сайтад (<body class="ask">) эхлээд товч дарна: эс бөгөөс хөтөч дууг хаадаг, зүгээр харсан хүн ч 35 MB татна
+if (missing.length) {
+	document.body.className = '';
+	stop(0, missing.join('\n'));
+} else if (document.body.className === 'ask') {
+	at('go').textContent = WORDS[lang][3];
+	at('go').onclick = start;
+} else {
+	start();
+}
+		</script>
+	</body>
+</html>
+
