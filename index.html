@@ -77,6 +77,14 @@ AudioBufferSourceNode.prototype.start = function (...when) {
 	return play.apply(this, when);
 };
 
+// Дууны хоёр жижиг файлыг хөдөлгүүр ганц л удаа татдаг: сүлжээ тасалдвал тоглоом эцсээ хүртэл чимээгүй болно. Бүтэлтэл нь дахин татна.
+// Хөтөч унасан хаягаа санаж, дахин татдаггүй тул оролдлого бүрд хаягийн ард дугаар нэмнэ.
+const add = window.AudioWorklet && AudioWorklet.prototype.addModule;
+if (add) AudioWorklet.prototype.addModule = function (file, ...rest) {
+	const go = n => add.call(this, n ? file + '?' + n : file, ...rest).catch(why => n < 30 ? new Promise(r => setTimeout(r, 1000)).then(() => go(n + 1)) : Promise.reject(why));
+	return go(0);
+};
+
 const missing = Engine.getMissingFeatures({ threads: false });
 function start() {
 	const bar = at('line').firstChild;
