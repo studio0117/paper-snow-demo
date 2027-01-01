@@ -77,21 +77,34 @@ AudioBufferSourceNode.prototype.start = function (...when) {
 	return play.apply(this, when);
 };
 
-// Дууны хоёр жижиг файлыг хөдөлгүүр ганц л удаа татдаг: сүлжээ тасалдвал тоглоом эцсээ хүртэл чимээгүй болно. Бүтэлтэл нь дахин татна.
-// Хөтөч унасан хаягаа санаж, дахин татдаггүй тул оролдлого бүрд хаягийн ард дугаар нэмнэ.
+// Дууны хоёр жижиг файлыг хөдөлгүүр том файлуудтай зэрэг, ганц л удаа татдаг: унавал эсвэл гацвал тоглоом эцсээ хүртэл чимээгүй болно.
+// Тиймээс эхлээд өөрсдөө татаж (гацвал 6 секундийн дараа дахин), хөдөлгүүрт бэлнээр нь өгнө.
+const SOUND = {};
+const sound = ['audio.position.worklet.js', 'audio.worklet.js'].map(async name => {
+	for (let n = 0; n < 20 && !SOUND[name]; n++) {
+		const stuck = new AbortController(), timer = setTimeout(() => stuck.abort(), 6000);
+		try {
+			const r = await fetch('index.' + name + (n ? '?' + n : ''), { signal: stuck.signal });
+			if (!r.ok) throw new Error(r.status);
+			SOUND[name] = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' }));
+		} catch (why) {
+			await new Promise(again => setTimeout(again, 500));
+		}
+		clearTimeout(timer);
+	}
+});
 const add = window.AudioWorklet && AudioWorklet.prototype.addModule;
 if (add) AudioWorklet.prototype.addModule = function (file, ...rest) {
-	const go = n => add.call(this, n ? file + '?' + n : file, ...rest).catch(why => n < 30 ? new Promise(r => setTimeout(r, 1000)).then(() => go(n + 1)) : Promise.reject(why));
-	return go(0);
+	return add.call(this, SOUND[file.split('/').pop().replace('index.', '')] || file, ...rest);
 };
 
 const missing = Engine.getMissingFeatures({ threads: false });
 function start() {
 	const bar = at('line').firstChild;
 	document.body.className = '';
-	new Engine(CONFIG).startGame({
+	Promise.all(sound).then(() => new Engine(CONFIG).startGame({
 		onProgress: (now, all) => { bar.style.width = all > 0 ? 100 * now / all + '%' : '0'; },
-	}).then(() => at('status').remove(), why => stop(1, why));
+	})).then(() => at('status').remove(), why => stop(1, why));
 }
 // itch.io өөрийн «Run game» товчтой. Бусад сайтад (<body class="ask">) эхлээд товч дарна: эс бөгөөс хөтөч дууг хаадаг, зүгээр харсан хүн ч 35 MB татна
 if (missing.length) {
