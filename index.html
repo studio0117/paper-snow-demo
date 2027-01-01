@@ -79,9 +79,10 @@ AudioBufferSourceNode.prototype.start = function (...when) {
 
 const missing = Engine.getMissingFeatures({ threads: false });
 function start() {
+	const bar = at('line').firstChild;
 	document.body.className = '';
 	new Engine(CONFIG).startGame({
-		onProgress: (now, all) => { at('line').firstChild.style.width = all > 0 ? 100 * now / all + '%' : '0'; },
+		onProgress: (now, all) => { bar.style.width = all > 0 ? 100 * now / all + '%' : '0'; },
 	}).then(() => at('status').remove(), why => stop(1, why));
 }
 // itch.io өөрийн «Run game» товчтой. Бусад сайтад (<body class="ask">) эхлээд товч дарна: эс бөгөөс хөтөч дууг хаадаг, зүгээр харсан хүн ч 35 MB татна
