@@ -98,6 +98,54 @@ if (add) AudioWorklet.prototype.addModule = function (file, ...rest) {
 	return add.call(this, SOUND[file.split('/').pop().replace('index.', '')] || file, ...rest);
 };
 
+// Том хоёр файлын таталт 10 секунд огт хөдлөхгүй бол дахин холбогдож, тасарсан газраас нь үргэлжлүүлнэ: эс бөгөөс зураас хөдлөхөө больж, хүн хуудсыг хаана.
+const get = window.fetch;
+window.fetch = (url, ...rest) => /\.(wasm|pck)$/.test(url) ? steady(url) : get(url, ...rest);
+async function steady(url) {
+	let sent = 0, tries = 0, timer;
+	const connect = async () => {
+		for (;;) {
+			const stuck = new AbortController();
+			const limit = async wait => { timer = setTimeout(() => stuck.abort(), 10000); try { return await wait(); } finally { clearTimeout(timer); } };
+			try {
+				const r = await limit(() => get(url, { signal: stuck.signal }));
+				if (!r.ok) return { r };
+				const body = r.body.getReader();
+				let skip = sent;
+				return { r, next: async () => {
+					for (;;) {
+						const part = await limit(() => body.read());
+						if (part.done) return null;
+						const fresh = part.value.subarray(skip);
+						skip = Math.max(0, skip - part.value.length);
+						if (fresh.length) return fresh;
+					}
+				} };
+			} catch (why) {
+				if (++tries > 6) throw why;
+				await new Promise(again => setTimeout(again, 1000));
+			}
+		}
+	};
+	let now = await connect();
+	if (!now.next) return now.r;
+	return new Response(new ReadableStream({ async pull(out) {
+		for (;;) {
+			let part;
+			try {
+				part = await now.next();
+			} catch (why) {
+				if (++tries > 6) throw why;
+				now = await connect();
+				continue;
+			}
+			if (!part) return out.close();
+			sent += part.length;
+			return out.enqueue(part);
+		}
+	} }), { status: now.r.status, headers: now.r.headers });
+}
+
 const missing = Engine.getMissingFeatures({ threads: false });
 function start() {
 	const bar = at('line').firstChild;
